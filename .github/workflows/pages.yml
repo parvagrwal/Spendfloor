@@ -1,0 +1,68 @@
+name: Deploy demo site to GitHub Pages
+
+# Publishes the static demo site (same frontend, no backend; recorded
+# data in the browser, labelled "Simulated") at the same link the old
+# frontend had: https://parvagrwal.github.io/Spendfloor/ui/
+#
+# Requires repo Settings -> Pages -> Source: "GitHub Actions".
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Build frontend in demo mode (relative base for the /ui/ subpath)
+        run: VITE_SPF_DEMO=1 npm run build -- --base ./
+      - name: Assemble Pages artifact (root redirect + site under ui/)
+        run: |
+          mkdir -p _site/ui
+          cp -r frontend/dist/. _site/ui/
+          cat > _site/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en">
+            <head>
+              <meta charset="UTF-8" />
+              <meta http-equiv="refresh" content="0; url=./ui/" />
+              <link rel="canonical" href="./ui/" />
+              <title>SpendFloor · Demo</title>
+            </head>
+            <body>
+              <p>Redirecting to the <a href="./ui/">SpendFloor demo</a>…</p>
+            </body>
+          </html>
+          HTML
+          cp _site/index.html _site/404.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

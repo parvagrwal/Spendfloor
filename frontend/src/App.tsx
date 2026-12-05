@@ -16,6 +16,19 @@ const TITLES: Record<string, string> = {
   "/policy-control": "Policy Control",
 };
 
+// Demo-site builds (VITE_SPF_DEMO=1) are hosted under the GitHub Pages
+// project subpath /Spendfloor/ui, so the router needs that basename to
+// resolve its absolute routes. Normal builds are served from the root
+// and get no basename. Read defensively: outside Vite (the node test
+// runner) import.meta.env is undefined.
+function demoBasename(): string | undefined {
+  try {
+    return import.meta.env.VITE_SPF_DEMO === "1" ? "/Spendfloor/ui" : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function RouteEffects() {
   const location = useLocation();
   useEffect(() => {
@@ -27,7 +40,7 @@ function RouteEffects() {
 
 export function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={demoBasename()}>
       <AppStateProvider>
         <RouteEffects />
         <AppShell>

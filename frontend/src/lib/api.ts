@@ -1,4 +1,5 @@
 import type { DemoConfig, DemoRun, EvidenceResponse, SystemStatus } from "./types";
+import { mockApi } from "./mock-api";
 
 export class ApiError extends Error {
   constructor(message: string, public detail?: string, public status?: number) {
@@ -27,7 +28,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export const api = {
+const realApi = {
   status: (refresh = false) => request<SystemStatus>(`/api/status${refresh ? "?refresh=1" : ""}`),
   config: () => request<DemoConfig>("/api/scenarios"),
   evidence: () => request<EvidenceResponse>("/api/evidence"),
@@ -42,6 +43,19 @@ export const api = {
       "/api/policy/preview", { method: "POST", body: JSON.stringify(values) },
     ),
 };
+
+// Demo-site builds (VITE_SPF_DEMO=1) swap the operator client for the
+// in-browser recorded-data layer in mock-api.ts. Normal builds are
+// unchanged and always use the real operator client above. The flag is
+// read defensively: outside Vite (the node test runner) import.meta.env
+// is undefined, and the real client must be selected.
+let demoBuild = false;
+try {
+  demoBuild = import.meta.env.VITE_SPF_DEMO === "1";
+} catch {
+  demoBuild = false;
+}
+export const api = demoBuild ? mockApi : realApi;
 
 export function explainError(err: unknown): { title: string; detail: string } {
   if (err instanceof ApiError) {
